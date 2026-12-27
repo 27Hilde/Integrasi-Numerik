@@ -187,6 +187,10 @@ def mode_data():
 
 # Jalankan halaman; kesalahan input ditampilkan sebagai pesan yang mudah dipahami
 try:
-    mode_fungsi() if sumber == "Fungsi f(x)" else mode_data()
+    # Ditulis dengan if/else biasa: ekspresi satu baris akan ikut dicetak Streamlit
+    if sumber == "Fungsi f(x)":
+        mode_fungsi()
+    else:
+        mode_data()
 except (ValueError, OverflowError, ZeroDivisionError, RecursionError) as err:
     st.error(str(err))
