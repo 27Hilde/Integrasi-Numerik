@@ -12,7 +12,7 @@ from scipy.integrate import quad
 import metode as m
 
 # Daftar metode beserta syarat jumlah segmen
-METODE_DASAR = ["Riemann Kiri", "Riemann Kanan", "Titik Tengah",
+METODE_DASAR = ["Segiempat Kiri", "Segiempat Kanan", "Titik Tengah",
                 "Trapesium", "Simpson 1/3", "Simpson 3/8"]
 
 st.set_page_config(page_title="Integrasi Numerik", page_icon="∫", layout="wide")
@@ -37,7 +37,7 @@ def gambar(f, a, b, x, nama, n):
     isi = dict(fill="tozeroy", mode="lines", line=dict(width=1, color="orange"),
                showlegend=False, hoverinfo="skip")
 
-    if nama in ("Riemann Kiri", "Riemann Kanan", "Titik Tengah"):
+    if nama in ("Segiempat Kiri", "Segiempat Kanan", "Titik Tengah"):
         for i, t in enumerate(x):                     # persegi panjang
             tinggi = float(f(t))
             fig.add_scatter(x=[tepi[i], tepi[i + 1]], y=[tinggi, tinggi], **isi)
@@ -72,12 +72,20 @@ def mode_fungsi():
         elif nama == "Gauss-Legendre":
             p = st.slider("Jumlah titik Gauss", 1, 20, 3)
         else:
-            p = int(st.number_input("Jumlah segmen n", 1, 10000, 6, step=1))
+            # Parameter boleh berupa jumlah segmen n atau lebar pias h
+            cara = st.radio("Tentukan pias dengan", ["Jumlah segmen n", "Lebar pias h"])
+            if cara == "Jumlah segmen n":
+                p = int(st.number_input("Jumlah segmen n", 1, 10000, 6, step=1))
+            else:
+                teks_h = st.text_input("Lebar pias h", "0.125")
+                p = None
 
     f = m.buat_fungsi(teks_f)
     a, b = m.baca_angka(teks_a), m.baca_angka(teks_b)
     if a >= b:
         raise ValueError("Batas bawah a harus lebih kecil dari batas atas b.")
+    if p is None:                       # pengguna memberikan h
+        p = m.segmen_dari_h(a, b, m.baca_angka(teks_h))
 
     # ---------- Perhitungan ----------
     R = None
@@ -121,6 +129,15 @@ def mode_fungsi():
         if nama not in ("Romberg", "Gauss-Legendre"):
             st.latex(rf"h=\frac{{b-a}}{{n}}=\frac{{{b:g}-({a:g})}}{{{p}}}={(b - a) / p:.6g}")
         st.latex(r"I \approx \sum_i w_i\, f(x_i)")
+        if nama in m.GALAT:             # galat teoretis untuk metode pias & Newton-Cotes
+            _, orde, k, rumus = m.GALAT[nama]
+            st.write(f"**Galat teoretis**, orde O(h^{orde}), dengan a < t < b:")
+            st.latex(rumus)
+            batas = m.batas_galat(nama, teks_f, a, b, p)
+            if batas is None:
+                st.info("Batas galat tidak tersedia untuk fungsi ini.")
+            else:
+                st.write(f"Perkiraan batas galat: |E| ≤ **{batas:.3e}**")
         if R is not None:
             st.write("Tabel Romberg (baris: n = 1, 2, 4, …; kolom: tingkat ekstrapolasi)")
             st.dataframe(pd.DataFrame(R, columns=[f"O(h^{2 * j + 2})" for j in range(p)]))

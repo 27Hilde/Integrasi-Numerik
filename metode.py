@@ -10,6 +10,7 @@ Notasi mengikuti materi Integral Numerik:
 import ast
 
 import numpy as np
+import sympy as sp
 
 # ---------------------------------------------------------------------------
 # 1. PEMBACA FUNGSI f(x) YANG AMAN
@@ -31,7 +32,7 @@ OPERATOR = {
 }
 
 
-def _hitung(simpul, x):
+def _hitung(simpul, x, fungsi=FUNGSI, konstanta=KONSTANTA, operator=OPERATOR):
     """Menghitung satu simpul pohon sintaks secara rekursif."""
     # Angka (dijadikan float agar pangkat besar tidak membuat server macet)
     if isinstance(simpul, ast.Constant) and type(simpul.value) in (int, float):
@@ -40,22 +41,24 @@ def _hitung(simpul, x):
     if isinstance(simpul, ast.Name):
         if simpul.id == "x" and x is not None:
             return x
-        if simpul.id in KONSTANTA:
-            return KONSTANTA[simpul.id]
+        if simpul.id in konstanta:
+            return konstanta[simpul.id]
         raise ValueError(f"Nama '{simpul.id}' tidak dikenal.")
     # Operasi dua bilangan: + - * / **
-    if isinstance(simpul, ast.BinOp) and type(simpul.op) in OPERATOR:
-        return OPERATOR[type(simpul.op)](_hitung(simpul.left, x),
-                                         _hitung(simpul.right, x))
+    if isinstance(simpul, ast.BinOp) and type(simpul.op) in operator:
+        return operator[type(simpul.op)](
+            _hitung(simpul.left, x, fungsi, konstanta, operator),
+            _hitung(simpul.right, x, fungsi, konstanta, operator))
     # Tanda negatif / positif di depan bilangan
     if isinstance(simpul, ast.UnaryOp) and isinstance(simpul.op, (ast.USub, ast.UAdd)):
-        nilai = _hitung(simpul.operand, x)
+        nilai = _hitung(simpul.operand, x, fungsi, konstanta, operator)
         return -nilai if isinstance(simpul.op, ast.USub) else nilai
     # Pemanggilan fungsi matematika, misalnya sin(x)
     if (isinstance(simpul, ast.Call) and isinstance(simpul.func, ast.Name)
-            and simpul.func.id in FUNGSI and len(simpul.args) == 1
+            and simpul.func.id in fungsi and len(simpul.args) == 1
             and not simpul.keywords):
-        return FUNGSI[simpul.func.id](_hitung(simpul.args[0], x))
+        return fungsi[simpul.func.id](
+            _hitung(simpul.args[0], x, fungsi, konstanta, operator))
     raise ValueError("Ekspresi tidak didukung. Tulis perkalian dengan '*', contoh: 2*x.")
 
 
@@ -108,9 +111,9 @@ def titik_bobot(metode, a, b, n):
     h = (b - a) / n
     x = np.linspace(a, b, n + 1)          # n segmen -> n+1 titik
 
-    if metode == "Riemann Kiri":          # I = h * (f0 + f1 + ... + f(n-1))
+    if metode == "Segiempat Kiri":          # I = h * (f0 + f1 + ... + f(n-1))
         return x[:-1], np.full(n, h)
-    if metode == "Riemann Kanan":         # I = h * (f1 + f2 + ... + fn)
+    if metode == "Segiempat Kanan":         # I = h * (f1 + f2 + ... + fn)
         return x[1:], np.full(n, h)
     if metode == "Titik Tengah":          # f dihitung di tengah setiap segmen
         return x[:-1] + h / 2, np.full(n, h)
@@ -208,3 +211,70 @@ def integrasi_data(x, y):
             nama = "Gabungan Simpson 1/3 + 3/8" if m else "Simpson 3/8"
             hasil[nama] = float(total)
     return hasil
+
+
+# ---------------------------------------------------------------------------
+# 4. JUMLAH SEGMEN DARI LEBAR PIAS h
+# ---------------------------------------------------------------------------
+def segmen_dari_h(a, b, h):
+    """n = (b - a) / h. Hasilnya harus bilangan bulat."""
+    if not 0 < h <= b - a:
+        raise ValueError("h harus lebih besar dari 0 dan tidak melebihi b - a.")
+    n = (b - a) / h
+    if n > 10000:
+        raise ValueError("h terlalu kecil (maksimal 10000 segmen).")
+    if abs(n - round(n)) > 1e-8 * n:
+        raise ValueError(f"(b - a) / h = {n:.6g} bukan bilangan bulat. Pilih h lain.")
+    return int(round(n))
+
+
+# ---------------------------------------------------------------------------
+# 5. GALAT TEORETIS (GALAT PEMOTONGAN)
+# ---------------------------------------------------------------------------
+# Bentuk umum:  |E| <= C * h^p * (b - a) * M,  M = maks |turunan ke-k f| di [a, b]
+# Nama metode: (C, p = orde galat, k = turunan yang dipakai, rumus untuk ditampilkan)
+GALAT = {
+    "Segiempat Kiri":  (1 / 2,   1, 1, r"E \approx \frac{h}{2}(b-a)\,f'(t)"),
+    "Segiempat Kanan": (1 / 2,   1, 1, r"E \approx -\frac{h}{2}(b-a)\,f'(t)"),
+    "Titik Tengah":    (1 / 24,  2, 2, r"E \approx \frac{h^2}{24}(b-a)\,f''(t)"),
+    "Trapesium":       (1 / 12,  2, 2, r"E \approx -\frac{h^2}{12}(b-a)\,f''(t)"),
+    "Simpson 1/3":     (1 / 180, 4, 4, r"E \approx -\frac{h^4}{180}(b-a)\,f^{(4)}(t)"),
+    "Simpson 3/8":     (1 / 80,  4, 4, r"E \approx -\frac{h^4}{80}(b-a)\,f^{(4)}(t)"),
+}
+
+# Padanan fungsi untuk SymPy (turunan simbolik). abs tidak disertakan
+# karena tidak dapat diturunkan di semua titik.
+FUNGSI_SIMBOLIK = {
+    "sin": sp.sin, "cos": sp.cos, "tan": sp.tan,
+    "asin": sp.asin, "acos": sp.acos, "atan": sp.atan,
+    "sinh": sp.sinh, "cosh": sp.cosh, "tanh": sp.tanh,
+    "exp": sp.exp, "ln": sp.log, "log": sp.log,
+    "log10": lambda u: sp.log(u) / sp.log(10), "sqrt": sp.sqrt,
+}
+OPERATOR_SIMBOLIK = {
+    ast.Add: lambda p, q: p + q, ast.Sub: lambda p, q: p - q,
+    ast.Mult: lambda p, q: p * q, ast.Div: lambda p, q: p / q,
+    ast.Pow: lambda p, q: p ** q,
+}
+
+
+def batas_galat(metode, teks, a, b, n):
+    """
+    Batas galat teoretis, atau None bila turunan yang diperlukan tidak tersedia.
+    M diperkirakan dari 1001 titik sampel pada [a, b].
+    """
+    C, p, k, _ = GALAT[metode]
+    x = sp.Symbol("x", real=True)
+    try:
+        ekspresi = _hitung(_urai(teks), x, FUNGSI_SIMBOLIK,
+                           {"pi": sp.pi, "e": sp.E}, OPERATOR_SIMBOLIK)
+        turunan = sp.lambdify(x, sp.diff(ekspresi, x, k), "numpy")
+        with np.errstate(all="ignore"):
+            titik = np.linspace(a, b, 1001)
+            nilai = np.broadcast_to(turunan(titik), titik.shape).astype(float)
+    except Exception:       # turunan gagal dibentuk atau dihitung
+        return None
+    if not np.all(np.isfinite(nilai)):
+        return None
+    h = (b - a) / n
+    return float(C * h ** p * (b - a) * np.max(np.abs(nilai)))

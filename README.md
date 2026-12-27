@@ -19,7 +19,7 @@ Tugas 2: aplikasi web dengan Python dan Streamlit untuk menghitung nilai hampira
 
 ## 2. Alur program
 
-1. Pengguna mengisi fungsi, batas a dan b, metode, dan jumlah segmen n.
+1. Pengguna mengisi fungsi, batas a dan b, metode, serta jumlah segmen n atau lebar pias h.
 2. `app.py` mengirim isian itu ke `metode.py`.
 3. `metode.py` menghitung nilai hampiran integral.
 4. `app.py` menampilkan hasil, galat, grafik, dan tabel perhitungan.
@@ -39,8 +39,8 @@ menghasilkan titik x dan bobot w, lalu hasilnya dihitung dengan **I ≈ Σ wᵢ 
 
 | Metode | Rumus | Syarat n |
 | --- | --- | --- |
-| Riemann kiri | h (f₀ + f₁ + … + fₙ₋₁) | bebas |
-| Riemann kanan | h (f₁ + f₂ + … + fₙ) | bebas |
+| Segiempat kiri | h (f₀ + f₁ + … + fₙ₋₁) | bebas |
+| Segiempat kanan | h (f₁ + f₂ + … + fₙ) | bebas |
 | Titik tengah | h Σ f(xᵢ + h/2) | bebas |
 | Trapesium | h/2 (f₀ + 2f₁ + … + 2fₙ₋₁ + fₙ) | bebas |
 | Simpson 1/3 | h/3 (f₀ + 4f₁ + 2f₂ + … + 4fₙ₋₁ + fₙ) | genap |
@@ -50,6 +50,22 @@ menghasilkan titik x dan bobot w, lalu hasilnya dihitung dengan **I ≈ Σ wᵢ 
   ekstrapolasi Richardson: R[i][j] = R[i][j−1] + (R[i][j−1] − R[i−1][j−1]) / (4ʲ − 1).
 - `gauss_legendre()` memakai titik t dan bobot khusus pada selang [−1, 1], lalu memetakannya
   ke [a, b] dengan x = (a+b)/2 + (b−a)/2 · t.
+
+### Input lebar pias h
+`segmen_dari_h()` menghitung n = (b − a) / h. Jika hasilnya bukan bilangan bulat,
+program menampilkan pesan kesalahan.
+
+### Galat teoretis
+`batas_galat()` menghitung |E| ≤ C · h^p · (b − a) · M, dengan M = nilai maksimum |turunan ke-k f(x)|
+pada [a, b]. Turunan diperoleh dengan SymPy, dan M diperkirakan dari 1001 titik sampel.
+
+| Metode | Galat | Orde |
+| --- | --- | --- |
+| Segiempat kiri / kanan | ± h/2 (b − a) f′(t) | O(h) |
+| Titik tengah | h²/24 (b − a) f″(t) | O(h²) |
+| Trapesium | −h²/12 (b − a) f″(t) | O(h²) |
+| Simpson 1/3 | −h⁴/180 (b − a) f⁽⁴⁾(t) | O(h⁴) |
+| Simpson 3/8 | −h⁴/80 (b − a) f⁽⁴⁾(t) | O(h⁴) |
 
 ### Data tabel
 `integrasi_data()` selalu menghitung trapesium, karena jarak x boleh tidak sama.
